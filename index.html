@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>The Fibonacci of Sunshine — 3D Generative Sunflower</title>
+  <meta name="description" content="An interactive 3D Fibonacci sunflower made of 25,000+ glowing multilingual text particles." />
+  <meta property="og:title" content="The Fibonacci of Sunshine 🌻" />
+  <meta property="og:description" content="An interactive 3D Fibonacci sunflower made of glowing multilingual text particles. Drag to orbit, zoom, and personalize." />
+  <meta property="og:type" content="website" />
+  <style>
+    :root {
+      --bg: #030306;
+      --gold: #fbbf24;
+      --amber: #f59e0b;
+      --emerald: #4ade80;
+      --glass: rgba(12, 12, 18, 0.72);
+      --border: rgba(251, 191, 36, 0.24);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    #gl-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #gl-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Top bar */
+    .top-bar {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      z-index: 20;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    .pill-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(10, 10, 16, 0.6);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #e2e8f0;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+
+    .pill-btn:hover {
+      border-color: var(--gold);
+      color: #fff;
+      box-shadow: 0 0 18px rgba(251, 191, 36, 0.22);
+    }
+
+    .pill-btn.primary {
+      border-color: rgba(251, 191, 36, 0.45);
+      color: #fef08a;
+    }
+
+    /* Poetic Bottom HUD (inspired by the reel) */
+    .hud {
+      position: fixed;
+      left: 50%;
+      bottom: 26px;
+      transform: translateX(-50%);
+      z-index: 15;
+      text-align: center;
+      pointer-events: none;
+      width: min(92vw, 560px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    .hud-counter {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: rgba(253, 224, 71, 0.78);
+      margin-bottom: 8px;
+      text-shadow: 0 0 12px rgba(251, 191, 36, 0.35);
+    }
+
+    .hud-recipient {
+      font-size: 13px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(248, 250, 252, 0.65);
+      margin-bottom: 4px;
+    }
+
+    .hud-title {
+      font-size: clamp(26px, 4.8vw, 40px);
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      text-shadow: 0 0 28px rgba(255, 255, 255, 0.22);
+      margin-bottom: 14px;
+    }
+
+    .hud-title .accent {
+      color: #fde047;
+      text-shadow: 0 0 26px rgba(250, 204, 21, 0.65);
+    }
+
+    .hud-badge {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(74, 222, 128, 0.42);
+      background: rgba(6, 20, 12, 0.55);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      color: #86efac;
+      box-shadow: 0 0 22px rgba(34, 197, 94, 0.18);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .hud-badge:hover {
+      border-color: #4ade80;
+      box-shadow: 0 0 26px rgba(74, 222, 128, 0.35);
+      transform: translateY(-1px);
+    }
+
+    .hud-hint {
+      margin-top: 10px;
+      font-size: 11px;
+      color: rgba(148, 163, 184, 0.55);
+      letter-spacing: 0.04em;
+    }
+
+    /* Hidden UI state */
+    body.ui-hidden .hud,
+    body.ui-hidden .top-bar {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+    }
+
+    body.ui-hidden .hud {
+      transform: translate(-50%, 10px);
+    }
+
+    .unhide-hint {
+      position: fixed;
+      bottom: 14px;
+      right: 16px;
+      z-index: 25;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.28);
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    body.ui-hidden .unhide-hint {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Share & Customize Drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.52);
+      backdrop-filter: blur(4px);
+      z-index: 30;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .drawer-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .drawer {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -48%) scale(0.96);
+      width: min(92vw, 440px);
+      max-height: 88vh;
+      overflow-y: auto;
+      background: rgba(12, 13, 20, 0.92);
+      border: 1px solid rgba(251, 191, 36, 0.28);
+      border-radius: 20px;
+      padding: 22px;
+      z-index: 35;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.75), 0 0 40px rgba(251, 191, 36, 0.08);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .drawer.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    .drawer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .drawer-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #fef08a;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .close-btn {
+      background: none;
+      border: none;
+      color: #94a3b8;
+      font-size: 20px;
+      cursor: pointer;
+      padding: 4px 8px;
+      line-height: 1;
+    }
+
+    .close-btn:hover {
+      color: #fff;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #94a3b8;
+      margin-bottom: 6px;
+    }
+
+    .field input,
+    .field select {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: #f8fafc;
+      font-size: 13.5px;
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+
+    .field input:focus,
+    .field select:focus {
+      border-color: var(--gold);
+    }
+
+    .field select option {
+      background: #0f172a;
+      color: #f8fafc;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .slider-row input[type="range"] {
+      flex: 1;
+      accent-color: var(--gold);
+      padding: 0;
+    }
+
+    .actions-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .action-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: #f8fafc;
+      padding: 11px 12px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+
+    .action-btn:hover {
+      background: rgba(255, 255, 255, 0.11);
+      border-color: rgba(251, 191, 36, 0.5);
+    }
+
+    .action-btn.gold {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(250, 204, 21, 0.2));
+      border-color: rgba(251, 191, 36, 0.55);
+      color: #fef08a;
+      grid-column: span 2;
+    }
+
+    .action-btn.gold:hover {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.42), rgba(250, 204, 21, 0.32));
+    }
+
+    .toast {
+      position: fixed;
+      top: 70px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: #fef08a;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      z-index: 50;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .fallback-msg {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gl-canvas"></canvas>
+  <div id="fallback" class="fallback-msg">
+    WebGL2 is required to render the 3D Fibonacci Sunflower. Please open in a modern browser.
+  </div>
+
+  <div class="top-bar">
+    <button class="pill-btn" id="btn-rotate" title="Toggle auto-orbit">⟳ Orbit</button>
+    <button class="pill-btn" id="btn-hide" title="Hide UI for recording (H)">◡ Clean</button>
+    <button class="pill-btn primary" id="btn-share">✦ Share & Customize</button>
+  </div>
+
+  <div class="hud">
+    <div class="hud-counter" id="hud-counter">SUNSHINE × 22,500 · φ = 137.508°</div>
+    <div class="hud-recipient" id="hud-recipient" style="display:none;"></div>
+    <div class="hud-title" id="hud-title">the fibonacci <br/>of <span class="accent">sunshine</span></div>
+    <button class="hud-badge" id="hud-badge">
+      <span>&gt;_ 54 languages · 1 sunflower · pure code</span>
+    </button>
+    <div class="hud-hint">Drag to orbit · Scroll / pinch to zoom · Double-click to reset</div>
+  </div>
+
+  <div class="unhide-hint" id="unhide-hint">Click or press H to show UI</div>
+
+  <div class="drawer-backdrop" id="drawer-backdrop"></div>
+  <div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="Customize and Share">
+    <div class="drawer-header">
+      <div class="drawer-title">🌻 Customize & Share</div>
+      <button class="close-btn" id="btn-close">&times;</button>
+    </div>
+
+    <div class="field">
+      <label for="inp-to">For (Recipient Name, optional)</label>
+      <input id="inp-to" type="text" maxlength="40" placeholder="e.g. For Ananya" />
+    </div>
+
+    <div class="field">
+      <label for="inp-mode">Multilingual Text Inside Sunflower</label>
+      <select id="inp-mode">
+        <option value="sunshine">You Are My Sunshine (54 languages)</option>
+        <option value="love">I Love You (54 languages)</option>
+        <option value="custom">Custom Single Phrase</option>
+      </select>
+    </div>
+
+    <div class="field" id="custom-phrase-wrap" style="display:none;">
+      <label for="inp-custom">Custom Phrase</label>
+      <input id="inp-custom" type="text" maxlength="28" placeholder="e.g. Keep Shining ✦" />
+    </div>
+
+    <div class="field">
+      <label for="inp-glow">Bloom & Glow Intensity</label>
+      <div class="slider-row">
+        <input id="inp-glow" type="range" min="0.5" max="1.8" step="0.05" value="1.05" />
+      </div>
+    </div>
+
+    <div class="actions-grid">
+      <button class="action-btn gold" id="btn-copy-link">🔗 Copy Shareable Link</button>
+      <button class="action-btn" id="btn-download-html">⬇ Download Standalone HTML</button>
+      <button class="action-btn" id="btn-snapshot">📸 Save PNG Snapshot</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (() => {
+      // =========================================================================
+      // 1. MULTILINGUAL PHRASE DATASETS
+      // =========================================================================
+      const PHRASES_SUNSHINE = [
+        "You are my sunshine", "Ты моё солнышко", "Tu es mon soleil", "Eres mi sol",
+        "Sei il mio sole", "Du bist mein Sonnenschein", "Você é meu sol", "あなたは私の太陽",
+        "넌 나의 햇살이야", "你是我的阳光", "तुम मेरी धूप हो", "তুমি আমার রোদ",
+        "நீ என் சூரியன்", "నువ్వు నా సూర్యుడివి", "أنت شمسي", "Sen benim güneşimsin",
+        "Jij bent mijn zonneschijn", "Du är mitt solsken", "Du er mitt solskinn", "Olet aurinkoni",
+        "Jesteś moim słońcem", "Jsi moje sluníčko", "Είσαι ο ήλιος μου", "את השמש שלי",
+        "คุณคือแสงแดดของฉัน", "Bạn là ánh nắng của tôi", "Kamu adalah matahariku", "Ikaw ang araw ko",
+        "Wewe ni jua langu", "Te vagy a napsugaram", "Ești soarele meu", "Ти си моето слънце",
+        "Ti si moje sunce", "Ти моє сонечко", "Þú ert sólin mín", "Is tusa mo ghrian",
+        "Ti es mi sol", "Tu és el meu sol", "Zu zara nire eguzkia", "Rydych chi'n fy heulwen",
+        "თქვენ ჩემი მზე ხართ", "Դու իմ արևն ես", "Сен менің күнімсің", "तुम्ही माझे सूर्य आहात",
+        "તમે મારો સૂર્યપ્રકાશ છો", "ਤੁਸੀਂ ਮੇਰੀ ਧੁੱਪ ਹੋ", "ನೀವು ನನ್ನ ಸೂರ್ಯ", "നീ എന്റെ സൂര്യനാണ്",
+        "ඔබ මගේ හිරු එළියයි", "तिमी मेरो घाम हौ", "Sən mənim günəşimsən", "Tu sei il mio raggio",
+        "Eres mi luz", "φ = 1.6180339"
+      ];
+
+      const PHRASES_LOVE = [
+        "I love you", "मैं तुमसे प्यार करता हूँ", "আমি তোমায় ভালোবাসি", "Je t'aime",
+        "Te amo", "Ti amo", "Ich liebe dich", "Eu te amo",
+        "愛してる", "사랑해", "我爱你", "أحبك",
+        "Я тебя люблю", "Seni seviyorum", "Ik hou van jou", "Jag älskar dig",
+        "Jeg elsker deg", "Rakastan sinua", "Kocham cię", "Miluji tě",
+        "Σ' αγαπώ", "אני אוהב אותך", "ฉันรักคุณ", "Anh yêu em",
+        "Aku cinta kamu", "Mahal kita", "Nakupenda", "Szeretlek",
+        "Te iubesc", "Обичам те", "Volim te", "Я тебе кохаю",
+        "Ég elska þig", "Tá grá agam duit", "T'estimo", "Maite zaitut",
+        "Rwy'n dy garu di", "მიყვარხარ", "Ես քեզ սիրում եմ", "Мен сені сүйемін",
+        "मी तुझ्यावर प्रेम करतो", "હું તને પ્રેम કરું છું", "ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ", "நான் உன்னை காதலிக்கிறேன்",
+        "నేను నిన్ను ప్రేమిస్తున్నాను", "ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ", "ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു", "මම ඔයාට ආදරෙයි",
+        "म तिमीलाई माया गर्छु", "Mən səni sevirəm", "Te quiero", "Amo-te",
+        "Mi amas vin", "φ = 1.6180339"
+      ];
+
+      // =========================================================================
+      // 2. URL STATE & CUSTOMIZATION
+      // =========================================================================
+      const state = {
+        to: "",
+        mode: "sunshine",
+        custom: "Keep Shining ✦",
+        glow: 1.05,
+        autoOrbit: true,
+        particleCount: 0
+      };
+
+      function loadFromHash() {
+        const hash = window.location.hash.slice(1);
+        if (!hash) return;
+        const params = new URLSearchParams(hash);
+        if (params.has("to")) state.to = params.get("to");
+        if (params.has("mode") && ["sunshine", "love", "custom"].includes(params.get("mode"))) {
+          state.mode = params.get("mode");
+        }
+        if (params.has("msg")) state.custom = params.get("msg");
+        if (params.has("glow")) {
+          const g = parseFloat(params.get("glow"));
+          if (!Number.isNaN(g)) state.glow = Math.min(1.8, Math.max(0.5, g));
+        }
+      }
+
+      function buildShareUrl() {
+        const params = new URLSearchParams();
+        if (state.to.trim()) params.set("to", state.to.trim());
+        if (state.mode !== "sunshine") params.set("mode", state.mode);
+        if (state.mode === "custom" && state.custom.trim()) params.set("msg", state.custom.trim());
+        if (Math.abs(state.glow - 1.05) > 0.01) params.set("glow", state.glow.toFixed(2));
+        const base = window.location.href.split("#")[0];
+        const q = params.toString();
+        return q ? `${base}#${q}` : base;
+      }
+
+      loadFromHash();
+
+      // =========================================================================
+      // 3. WEBGL2 SETUP & SHADERS
+      // =========================================================================
+      const canvas = document.getElementById("gl-canvas");
+      const gl = canvas.getContext("webgl2", {
+        alpha: false,
+        antialias: true,
+        preserveDrawingBuffer: true,
+        powerPreference: "high-performance"
+      });
+
+      if (!gl) {
+        document.getElementById("fallback").style.display = "flex";
+        return;
+      }
+
+      const VS_SRC = `#version 300 es
+        precision highp float;
+
+        layout(location = 0) in vec2 aCorner;   // [-0.5..0.5]
+        layout(location = 1) in vec3 aPos;      // 3D base position
+        layout(location = 2) in vec3 aColor;    // RGB
+        layout(location = 3) in vec4 aMeta;     // x: size, y: atlasIdx, z: phase, w: type (0=seed,1=petal,2=stem,3=dust)
+
+        uniform mat4 uProj;
+        uniform mat4 uView;
+        uniform float uTime;
+        uniform float uGlow;
+        uniform vec2 uAtlasGrid; // (cols, rows)
+
+        out vec2 vUv;
+        out vec3 vColor;
+        out float vAlpha;
+
+        void main() {
+          float pType = aMeta.w;
+          float phase = aMeta.z;
+          vec3 pos = aPos;
+
+          // Subtle organic animation per part
+          if (pType < 0.5) {
+            // Fibonacci seeds: gentle breathing pulse along radial phase
+            float pulse = sin(uTime * 1.4 - phase * 6.28318) * 0.018;
+            pos.z += pulse;
+          } else if (pType < 1.5) {
+            // Petals: gentle breeze wave
+            float dist = length(pos.xy);
+            float wave = sin(uTime * 1.15 + phase * 6.28318 + dist * 0.8) * 0.055 * smoothstep(1.2, 4.2, dist);
+            pos.z += wave;
+            pos.y += cos(uTime * 0.9 + phase * 4.0) * 0.015 * smoothstep(1.2, 4.2, dist);
+          } else if (pType < 2.5) {
+            // Stem & leaves: subtle sway
+            float sway = sin(uTime * 0.9 + pos.y * 0.35) * 0.04 * smoothstep(0.0, -5.0, pos.y);
+            pos.x += sway;
+          } else {
+            // Stardust: slow vertical & orbital drift
+            pos.y += sin(uTime * 0.35 + phase * 12.0) * 0.25;
+            pos.x += cos(uTime * 0.28 + phase * 9.0) * 0.25;
+          }
+
+          vec4 viewPos = uView * vec4(pos, 1.0);
+
+          // Billboard quad in view space (4:1 text aspect ratio)
+          float size = aMeta.x;
+          vec2 quadOffset = vec2(aCorner.x * size * 3.6, aCorner.y * size * 0.9);
+          viewPos.xy += quadOffset;
+
+          gl_Position = uProj * viewPos;
+
+          // Atlas UV lookup
+          float idx = floor(aMeta.y + 0.5);
+          float col = mod(idx, uAtlasGrid.x);
+          float row = floor(idx / uAtlasGrid.x);
+          vec2 cellSize = 1.0 / uAtlasGrid;
+          // Flip Y for Canvas -> WebGL texture coordinates
+          vec2 localUv = vec2(aCorner.x + 0.5, 0.5 - aCorner.y);
+          vUv = vec2(col, row) * cellSize + localUv * cellSize;
+
+          // Depth-based fade + twinkle
+          float depth = max(1.0, -viewPos.z);
+          float twinkle = 0.86 + 0.14 * sin(uTime * 2.1 + phase * 25.0);
+          float baseAlpha = (pType > 2.5) ? 0.55 : 0.92;
+          vAlpha = baseAlpha * twinkle * clamp(14.0 / depth, 0.25, 1.25) * uGlow;
+          vColor = aColor;
+        }
+      `;
+
+      const FS_SRC = `#version 300 es
+        precision highp float;
+
+        uniform sampler2D uAtlas;
+
+        in vec2 vUv;
+        in vec3 vColor;
+        in float vAlpha;
+
+        out vec4 fragColor;
+
+        void main() {
+          vec4 tex = texture(uAtlas, vUv);
+          float a = tex.a * vAlpha;
+          if (a < 0.012) discard;
+          // Additive-friendly luminous text (SRC_ALPHA, ONE multiplies rgb by a)
+          fragColor = vec4(vColor * tex.rgb, a);
+        }
+      `;
+
+      function compileShader(type, src) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+          console.error(gl.getShaderInfoLog(s));
+          return null;
+        }
+        return s;
+      }
+
+      const prog = gl.createProgram();
+      gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, VS_SRC));
+      gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, FS_SRC));
+      gl.linkProgram(prog);
+      gl.useProgram(prog);
+
+      const uProjLoc = gl.getUniformLocation(prog, "uProj");
+      const uViewLoc = gl.getUniformLocation(prog, "uView");
+      const uTimeLoc = gl.getUniformLocation(prog, "uTime");
+      const uGlowLoc = gl.getUniformLocation(prog, "uGlow");
+      const uAtlasGridLoc = gl.getUniformLocation(prog, "uAtlasGrid");
+      const uAtlasLoc = gl.getUniformLocation(prog, "uAtlas");
+
+      // =========================================================================
+      // 4. TEXTURE ATLAS GENERATOR (2048 x 1024, 8 cols x 16 rows = 128 cells)
+      // =========================================================================
+      const ATLAS_COLS = 8;
+      const ATLAS_ROWS = 16;
+      const CELL_W = 256;
+      const CELL_H = 64;
+      const atlasCanvas = document.createElement("canvas");
+      atlasCanvas.width = ATLAS_COLS * CELL_W;
+      atlasCanvas.height = ATLAS_ROWS * CELL_H;
+      const actx = atlasCanvas.getContext("2d");
+
+      const texture = gl.createTexture();
+
+      function rebuildAtlas() {
+        actx.clearRect(0, 0, atlasCanvas.width, atlasCanvas.height);
+        actx.textAlign = "center";
+        actx.textBaseline = "middle";
+
+        let list = PHRASES_SUNSHINE;
+        if (state.mode === "love") list = PHRASES_LOVE;
+        else if (state.mode === "custom") {
+          const custom = (state.custom || "Keep Shining ✦").trim() || "Keep Shining ✦";
+          list = [custom, "φ = 1.618", "✦", custom];
+        }
+
+        const totalCells = ATLAS_COLS * ATLAS_ROWS;
+        for (let i = 0; i < totalCells; i++) {
+          const col = i % ATLAS_COLS;
+          const row = Math.floor(i / ATLAS_COLS);
+          const cx = col * CELL_W + CELL_W * 0.5;
+          const cy = row * CELL_H + CELL_H * 0.5;
+
+          const text = list[i % list.length];
+          // Dynamic font sizing so longer phrases fit cleanly inside 256px
+          let fontSize = 24;
+          if (text.length > 18) fontSize = 18;
+          else if (text.length > 12) fontSize = 21;
+
+          actx.font = `600 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", sans-serif`;
+          actx.shadowColor = "rgba(255, 255, 255, 0.9)";
+          actx.shadowBlur = 7;
+          actx.fillStyle = "#ffffff";
+          actx.fillText(text, cx, cy, CELL_W - 18);
+        }
+
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlasCanvas);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.uniform1i(uAtlasLoc, 0);
+        gl.uniform2f(uAtlasGridLoc, ATLAS_COLS, ATLAS_ROWS);
+      }
+
+      // =========================================================================
+      // 5. PROCEDURAL 3D FIBONACCI SUNFLOWER GEOMETRY
+      // =========================================================================
+      function buildSunflowerGeometry() {
+        const positions = [];
+        const colors = [];
+        const metas = [];
+
+        const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5)); // ~2.39996323 rad (137.507764°)
+        const TOTAL_ATLAS = ATLAS_COLS * ATLAS_ROWS;
+
+        function pushParticle(x, y, z, r, g, b, size, atlasIdx, phase, type) {
+          positions.push(x, y, z);
+          colors.push(r, g, b);
+          metas.push(size, atlasIdx % TOTAL_ATLAS, phase, type);
+        }
+
+        // Deterministic PRNG for reproducible organic detail
+        let seed = 137508;
+        function rand() {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return seed / 4294967296;
+        }
+
+        // Tilt flower head slightly upward/forward (+22° around X) while keeping stem below
+        const headTilt = -0.34; // radians
+        const cosT = Math.cos(headTilt);
+        const sinT = Math.sin(headTilt);
+        const headCenterY = 0.85;
+
+        function transformHead(x, y, z) {
+          // Rotate around X axis, then translate to headCenterY
+          const ry = y * cosT - z * sinT;
+          const rz = y * sinT + z * cosT;
+          return [x, ry + headCenterY, rz];
+        }
+
+        // ---------------------------------------------------------------------
+        // A. FIBONACCI SEED HEAD (Phyllotaxis: r = c * sqrt(n), theta = n * φ)
+        // ---------------------------------------------------------------------
+        const NUM_SEEDS = 1550;
+        const HEAD_RADIUS = 1.62;
+        const scaleC = HEAD_RADIUS / Math.sqrt(NUM_SEEDS);
+
+        for (let i = 0; i < NUM_SEEDS; i++) {
+          const rNorm = Math.sqrt(i / NUM_SEEDS);
+          const r = scaleC * Math.sqrt(i);
+          const theta = i * GOLDEN_ANGLE;
+
+          const lx = r * Math.cos(theta);
+          const ly = r * Math.sin(theta);
+          // 3D dome curvature (parabolic + slight torus rim)
+          const lz = 0.42 * Math.cos(rNorm * Math.PI * 0.52) - 0.08 * Math.sin(rNorm * Math.PI);
+
+          // Color gradient across Fibonacci disc:
+          // Center: warm golden-olive -> Mid: deep roasted bronze/amber -> Outer rim: bright honey-gold
+          let cr, cg, cb;
+          if (rNorm < 0.22) {
+            // Inner young florets
+            const t = rNorm / 0.22;
+            cr = 0.65 + 0.25 * t;
+            cg = 0.52 + 0.12 * t;
+            cb = 0.10 + 0.04 * t;
+          } else if (rNorm < 0.78) {
+            // Main Fibonacci seed bed (deep amber/copper with subtle spiral shimmer)
+            const t = (rNorm - 0.22) / 0.56;
+            // Highlight every 34th/55th Fibonacci family subtly
+            const spiralGlow = 0.85 + 0.35 * Math.sin(i * 0.1848);
+            cr = (0.58 + 0.22 * t) * spiralGlow;
+            cg = (0.28 + 0.18 * t) * spiralGlow;
+            cb = 0.03 + 0.03 * t;
+          } else {
+            // Outer fertile ring transitioning to petals
+            const t = (rNorm - 0.78) / 0.22;
+            cr = 0.85 + 0.15 * t;
+            cg = 0.50 + 0.25 * t;
+            cb = 0.05 + 0.06 * t;
+          }
+
+          // Place 3–4 tightly clustered text-particles per seed so the seed node is crisp
+          // and the Fibonacci spirals (21, 34, 55, 89) stand out unmistakably!
+          const subCount = rNorm > 0.25 ? 4 : 3;
+          for (let s = 0; s < subCount; s++) {
+            const jx = (rand() - 0.5) * 0.048;
+            const jy = (rand() - 0.5) * 0.048;
+            const jz = (rand() - 0.5) * 0.032;
+            const [wx, wy, wz] = transformHead(lx + jx, ly + jy, lz + jz);
+            const pSize = (0.046 + 0.022 * rNorm) * (s === 0 ? 1.15 : 0.88);
+            pushParticle(wx, wy, wz, cr, cg, cb, pSize, i + s * 7, rNorm, 0.0);
+          }
+        }
+
+        // ---------------------------------------------------------------------
+        // B. RAY PETALS (2 Fibonacci Rings: 34 inner + 55 outer = 89 petals)
+        // ---------------------------------------------------------------------
+        const petalRings = [
+          { count: 34, innerR: 1.50, len: 2.05, width: 0.34, zBase: 0.04, arch: 0.34, phaseOffset: 0.0 },
+          { count: 55, innerR: 1.58, len: 2.48, width: 0.38, zBase: -0.06, arch: 0.48, phaseOffset: GOLDEN_ANGLE * 0.5 }
+        ];
+
+        for (const ring of petalRings) {
+          for (let p = 0; p < ring.count; p++) {
+            const angle = (p / ring.count) * Math.PI * 2 + ring.phaseOffset + (rand() - 0.5) * 0.025;
+            const cosA = Math.cos(angle);
+            const sinA = Math.sin(angle);
+            const petalLen = ring.len * (0.93 + rand() * 0.14);
+            const petalTilt = (rand() - 0.5) * 0.12;
+
+            // Populate each petal with ~165 glowing text particles
+            const ptsPerPetal = 165;
+            for (let k = 0; k < ptsPerPetal; k++) {
+              // u: 0 (base) -> 1 (tip), v: -1..1 (across width)
+              const u = Math.pow(rand(), 0.88);
+              const v = (rand() * 2 - 1);
+
+              // Classic sunflower petal silhouette: narrow base, wide belly at u~0.42, pointed tip
+              const envelope = Math.sin(Math.pow(u, 0.72) * Math.PI);
+              // Concentrate slightly along edges & center vein for crisp petal definition
+              const edgeBias = Math.abs(v) > 0.72 ? 1.15 : 0.95;
+
+              const radial = ring.innerR + u * petalLen;
+              const lateral = v * ring.width * envelope;
+
+              // Cupped & arched 3D shape
+              const cup = 0.07 * (v * v) * envelope;
+              const archZ = ring.zBase + Math.sin(u * Math.PI * 0.82) * ring.arch - u * u * 0.42 + cup + u * petalTilt;
+
+              const lx = radial * cosA - lateral * sinA;
+              const ly = radial * sinA + lateral * cosA;
+              const lz = archZ;
+
+              const [wx, wy, wz] = transformHead(lx, ly, lz);
+
+              // Color: warm orange-amber at base -> vibrant sunflower yellow -> soft luminous cream at tip
+              let cr, cg, cb;
+              if (u < 0.28) {
+                const t = u / 0.28;
+                cr = 0.98;
+                cg = 0.48 + 0.34 * t;
+                cb = 0.04 + 0.05 * t;
+              } else {
+                const t = (u - 0.28) / 0.72;
+                cr = 1.0;
+                cg = 0.82 + 0.14 * t;
+                cb = 0.09 + 0.32 * t;
+              }
+
+              const pSize = (0.062 + 0.032 * envelope) * edgeBias;
+              pushParticle(wx, wy, wz, cr, cg, cb, pSize, p * 13 + k, p / ring.count, 1.0);
+            }
+          }
+        }
+
+        // ---------------------------------------------------------------------
+        // C. STEM & LEAVES (Glowing Emerald / Jade Text Particles)
+        // ---------------------------------------------------------------------
+        const STEM_PARTICLES = 1800;
+        for (let i = 0; i < STEM_PARTICLES; i++) {
+          const t = i / STEM_PARTICLES; // 0 (top behind calyx) -> 1 (bottom)
+          const y = headCenterY - 0.15 - t * 4.8;
+          const curveX = Math.sin(t * Math.PI * 0.75) * 0.32;
+          const curveZ = -0.35 - Math.sin(t * Math.PI * 0.5) * 0.35;
+
+          const stemR = 0.13 + 0.06 * (1 - t);
+          const ang = rand() * Math.PI * 2;
+          const rad = stemR * Math.sqrt(rand());
+
+          const x = curveX + Math.cos(ang) * rad;
+          const z = curveZ + Math.sin(ang) * rad;
+
+          const cr = 0.12 + 0.10 * (1 - t);
+          const cg = 0.62 + 0.26 * (1 - t);
+          const cb = 0.22 + 0.12 * (1 - t);
+
+          pushParticle(x, y, z, cr, cg, cb, 0.065 + rand() * 0.025, i, t, 2.0);
+        }
+
+        // Two broad heart-shaped sunflower leaves on the stem
+        const leaves = [
+          { attachT: 0.42, dir: -1, tiltY: 0.35, scale: 1.15 },
+          { attachT: 0.68, dir: 1, tiltY: -0.28, scale: 1.32 }
+        ];
+
+        for (const leaf of leaves) {
+          const baseY = headCenterY - 0.15 - leaf.attachT * 4.8;
+          const baseX = Math.sin(leaf.attachT * Math.PI * 0.75) * 0.32;
+          const baseZ = -0.35 - Math.sin(leaf.attachT * Math.PI * 0.5) * 0.35;
+
+          const LEAF_PTS = 950;
+          for (let i = 0; i < LEAF_PTS; i++) {
+            const u = Math.pow(rand(), 0.8); // 0..1 along leaf
+            const v = rand() * 2 - 1;        // -1..1 across leaf
+
+            // Broad serrated-like heart silhouette
+            const widthEnv = Math.sin(Math.pow(u, 0.55) * Math.PI) * (1.0 + 0.12 * Math.sin(u * 18.0));
+            const len = 1.65 * leaf.scale;
+            const wid = 0.72 * leaf.scale;
+
+            const lx = leaf.dir * (0.12 + u * len);
+            const lz = v * wid * widthEnv + 0.18 * u;
+            const ly = -u * u * 0.48 + 0.12 * Math.sin(u * Math.PI) + leaf.tiltY * u * 0.3;
+
+            const cr = 0.10 + 0.16 * u;
+            const cg = 0.58 + 0.32 * (1 - Math.abs(v) * 0.4);
+            const cb = 0.18 + 0.14 * u;
+
+            pushParticle(baseX + lx, baseY + ly, baseZ + lz, cr, cg, cb, 0.062 + rand() * 0.025, i, u, 2.0);
+          }
+        }
+
+        // ---------------------------------------------------------------------
+        // D. AMBIENT GOLDEN STARDUST
+        // ---------------------------------------------------------------------
+        const DUST_COUNT = 550;
+        for (let i = 0; i < DUST_COUNT; i++) {
+          const r = 2.8 + rand() * 6.5;
+          const theta = rand() * Math.PI * 2;
+          const phi = Math.acos(2 * rand() - 1);
+          const x = r * Math.sin(phi) * Math.cos(theta);
+          const y = r * Math.cos(phi) - 0.5;
+          const z = r * Math.sin(phi) * Math.sin(theta);
+
+          pushParticle(x, y, z, 1.0, 0.85, 0.42, 0.045 + rand() * 0.035, i, rand(), 3.0);
+        }
+
+        state.particleCount = positions.length / 3;
+        return {
+          positions: new Float32Array(positions),
+          colors: new Float32Array(colors),
+          metas: new Float32Array(metas),
+          count: state.particleCount
+        };
+      }
+
+      // =========================================================================
+      // 6. BUFFERS & VAO
+      // =========================================================================
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+
+      // Quad corners (triangle strip: 4 vertices)
+      const quadVerts = new Float32Array([
+        -0.5, -0.5,
+         0.5, -0.5,
+        -0.5,  0.5,
+         0.5,  0.5
+      ]);
+      const quadBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, quadVerts, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+      const geom = buildSunflowerGeometry();
+
+      function makeInstancedBuf(loc, data, size) {
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+        gl.vertexAttribDivisor(loc, 1);
+        return buf;
+      }
+
+      makeInstancedBuf(1, geom.positions, 3);
+      makeInstancedBuf(2, geom.colors, 3);
+      makeInstancedBuf(3, geom.metas, 4);
+
+      rebuildAtlas();
+
+      // =========================================================================
+      // 7. CAMERA & INTERACTION (Orbit + Zoom + Touch)
+      // =========================================================================
+      const cam = {
+        yaw: 0.22,
+        pitch: 0.14,
+        dist: 8.6,
+        targetYaw: 0.22,
+        targetPitch: 0.14,
+        targetDist: 8.6,
+        dragging: false,
+        lastX: 0,
+        lastY: 0,
+        pinchDist: 0
+      };
+
+      function mat4Perspective(fovRad, aspect, near, far) {
+        const f = 1.0 / Math.tan(fovRad * 0.5);
+        const nf = 1 / (near - far);
+        return new Float32Array([
+          f / aspect, 0, 0, 0,
+          0, f, 0, 0,
+          0, 0, (far + near) * nf, -1,
+          0, 0, 2 * far * near * nf, 0
+        ]);
+      }
+
+      function mat4LookAt(eye, target, up) {
+        let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+        let len = Math.hypot(zx, zy, zz) || 1;
+        zx /= len; zy /= len; zz /= len;
+
+        let xx = up[1] * zz - up[2] * zy;
+        let xy = up[2] * zx - up[0] * zz;
+        let xz = up[0] * zy - up[1] * zx;
+        len = Math.hypot(xx, xy, xz) || 1;
+        xx /= len; xy /= len; xz /= len;
+
+        const yx = zy * xz - zz * xy;
+        const yy = zz * xx - zx * xz;
+        const yz = zx * xy - zy * xx;
+
+        return new Float32Array([
+          xx, yx, zx, 0,
+          xy, yy, zy, 0,
+          xz, yz, zz, 0,
+          -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+          -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+          -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
+          1
+        ]);
+      }
+
+      canvas.addEventListener("pointerdown", (e) => {
+        cam.dragging = true;
+        cam.lastX = e.clientX;
+        cam.lastY = e.clientY;
+        canvas.setPointerCapture(e.pointerId);
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        if (!cam.dragging) return;
+        const dx = e.clientX - cam.lastX;
+        const dy = e.clientY - cam.lastY;
+        cam.lastX = e.clientX;
+        cam.lastY = e.clientY;
+        cam.targetYaw -= dx * 0.0065;
+        cam.targetPitch = Math.max(-1.15, Math.min(1.15, cam.targetPitch + dy * 0.0065));
+      });
+
+      canvas.addEventListener("pointerup", () => { cam.dragging = false; });
+      canvas.addEventListener("pointercancel", () => { cam.dragging = false; });
+
+      canvas.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        cam.targetDist = Math.max(3.6, Math.min(16.0, cam.targetDist + e.deltaY * 0.006));
+      }, { passive: false });
+
+      canvas.addEventListener("dblclick", () => {
+        cam.targetYaw = 0.22;
+        cam.targetPitch = 0.14;
+        cam.targetDist = 8.6;
+      });
+
+      // Touch pinch zoom
+      canvas.addEventListener("touchstart", (e) => {
+        if (e.touches.length === 2) {
+          cam.pinchDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+        }
+      }, { passive: true });
+
+      canvas.addEventListener("touchmove", (e) => {
+        if (e.touches.length === 2) {
+          const d = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          if (cam.pinchDist > 0) {
+            cam.targetDist = Math.max(3.6, Math.min(16.0, cam.targetDist - (d - cam.pinchDist) * 0.02));
+          }
+          cam.pinchDist = d;
+        }
+      }, { passive: true });
+
+      // =========================================================================
+      // 8. RENDER LOOP
+      // =========================================================================
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.floor(window.innerWidth * dpr);
+        const h = Math.floor(window.innerHeight * dpr);
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+          gl.viewport(0, 0, w, h);
+        }
+      }
+      window.addEventListener("resize", resize);
+      resize();
+
+      gl.clearColor(0.012, 0.012, 0.024, 1.0);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+      gl.disable(gl.DEPTH_TEST);
+
+      const startTime = performance.now();
+      function drawScene(now) {
+        const t = (now - startTime) * 0.001;
+
+        if (state.autoOrbit && !cam.dragging) {
+          cam.targetYaw += 0.0022;
+        }
+
+        // Smooth damping
+        cam.yaw += (cam.targetYaw - cam.yaw) * 0.08;
+        cam.pitch += (cam.targetPitch - cam.pitch) * 0.08;
+        cam.dist += (cam.targetDist - cam.dist) * 0.08;
+
+        const target = [0, 0.2, 0];
+        const eye = [
+          target[0] + cam.dist * Math.cos(cam.pitch) * Math.sin(cam.yaw),
+          target[1] + cam.dist * Math.sin(cam.pitch),
+          target[2] + cam.dist * Math.cos(cam.pitch) * Math.cos(cam.yaw)
+        ];
+
+        const aspect = canvas.width / Math.max(1, canvas.height);
+        const proj = mat4Perspective(46 * Math.PI / 180, aspect, 0.1, 100.0);
+        const view = mat4LookAt(eye, target, [0, 1, 0]);
+
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.useProgram(prog);
+        gl.bindVertexArray(vao);
+        gl.uniformMatrix4fv(uProjLoc, false, proj);
+        gl.uniformMatrix4fv(uViewLoc, false, view);
+        gl.uniform1f(uTimeLoc, t);
+        gl.uniform1f(uGlowLoc, state.glow);
+
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, geom.count);
+      }
+
+      function frame(now) {
+        drawScene(now);
+        requestAnimationFrame(frame);
+      }
+      drawScene(startTime);
+      requestAnimationFrame(frame);
+
+      // =========================================================================
+      // 9. UI, CUSTOMIZATION & SHARING
+      // =========================================================================
+      const hudCounter = document.getElementById("hud-counter");
+      const hudRecipient = document.getElementById("hud-recipient");
+      const hudTitle = document.getElementById("hud-title");
+      const hudBadge = document.getElementById("hud-badge");
+
+      const drawer = document.getElementById("drawer");
+      const backdrop = document.getElementById("drawer-backdrop");
+      const inpTo = document.getElementById("inp-to");
+      const inpMode = document.getElementById("inp-mode");
+      const inpCustom = document.getElementById("inp-custom");
+      const customWrap = document.getElementById("custom-phrase-wrap");
+      const inpGlow = document.getElementById("inp-glow");
+      const toastEl = document.getElementById("toast");
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2400);
+      }
+
+      function syncHUD() {
+        const formattedCount = state.particleCount.toLocaleString("en-US");
+        const word = state.mode === "love" ? "I LOVE YOU" : "SUNSHINE";
+        hudCounter.textContent = `${word} × ${formattedCount} · φ = 137.508°`;
+
+        if (state.to.trim()) {
+          hudRecipient.style.display = "block";
+          hudRecipient.textContent = state.to.trim();
+        } else {
+          hudRecipient.style.display = "none";
+        }
+
+        if (state.mode === "love") {
+          hudTitle.innerHTML = `the fibonacci <br/>of <span class="accent">love</span>`;
+        } else {
+          hudTitle.innerHTML = `the fibonacci <br/>of <span class="accent">sunshine</span>`;
+        }
+
+        const langLabel = state.mode === "custom" ? "custom phrase" : "54 languages";
+        hudBadge.innerHTML = `<span>&gt;_ ${langLabel} · 1 sunflower · pure code</span>`;
+      }
+
+      inpTo.value = state.to;
+      inpMode.value = state.mode;
+      inpCustom.value = state.custom;
+      inpGlow.value = state.glow;
+      customWrap.style.display = state.mode === "custom" ? "block" : "none";
+      syncHUD();
+
+      function openDrawer() {
+        drawer.classList.add("open");
+        backdrop.classList.add("open");
+      }
+      function closeDrawer() {
+        drawer.classList.remove("open");
+        backdrop.classList.remove("open");
+      }
+
+      document.getElementById("btn-share").addEventListener("click", openDrawer);
+      hudBadge.addEventListener("click", openDrawer);
+      document.getElementById("btn-close").addEventListener("click", closeDrawer);
+      backdrop.addEventListener("click", closeDrawer);
+
+      inpTo.addEventListener("input", () => {
+        state.to = inpTo.value;
+        syncHUD();
+      });
+
+      inpMode.addEventListener("change", () => {
+        state.mode = inpMode.value;
+        customWrap.style.display = state.mode === "custom" ? "block" : "none";
+        rebuildAtlas();
+        syncHUD();
+      });
+
+      inpCustom.addEventListener("input", () => {
+        state.custom = inpCustom.value;
+        if (state.mode === "custom") rebuildAtlas();
+      });
+
+      inpGlow.addEventListener("input", () => {
+        state.glow = parseFloat(inpGlow.value);
+      });
+
+      // Toggle auto-orbit
+      const btnRotate = document.getElementById("btn-rotate");
+      btnRotate.addEventListener("click", () => {
+        state.autoOrbit = !state.autoOrbit;
+        btnRotate.textContent = state.autoOrbit ? "⟳ Orbit" : "⏸ Paused";
+      });
+
+      // Toggle clean mode
+      function toggleClean() {
+        document.body.classList.toggle("ui-hidden");
+      }
+      document.getElementById("btn-hide").addEventListener("click", toggleClean);
+      document.getElementById("unhide-hint").addEventListener("click", toggleClean);
+      window.addEventListener("keydown", (e) => {
+        if ((e.key === "h" || e.key === "H") && document.activeElement.tagName !== "INPUT") {
+          toggleClean();
+        }
+      });
+
+      // Copy shareable link
+      document.getElementById("btn-copy-link").addEventListener("click", async () => {
+        const url = buildShareUrl();
+        window.history.replaceState(null, "", url);
+        try {
+          await navigator.clipboard.writeText(url);
+          showToast("Shareable link copied to clipboard!");
+        } catch {
+          showToast("Link updated in address bar — copy from there!");
+        }
+      });
+
+      // Download personalized standalone HTML
+      document.getElementById("btn-download-html").addEventListener("click", () => {
+        let html = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+        // Bake current state into the downloaded file's initial state object
+        const serialized = JSON.stringify({
+          to: state.to,
+          mode: state.mode,
+          custom: state.custom,
+          glow: state.glow,
+          autoOrbit: true,
+          particleCount: 0
+        });
+        html = html.replace(
+          /const state = \{[\s\S]*?\};/,
+          `const state = ${serialized};`
+        );
+        const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "fibonacci-sunflower.html";
+        a.click();
+        URL.revokeObjectURL(a.href);
+        showToast("Downloaded standalone sunflower HTML!");
+      });
+
+      // Save PNG snapshot
+      document.getElementById("btn-snapshot").addEventListener("click", () => {
+        const a = document.createElement("a");
+        a.href = canvas.toDataURL("image/png");
+        a.download = "fibonacci-sunflower.png";
+        a.click();
+        showToast("Snapshot saved!");
+      });
+    })();
+  </script>
+</body>
+</html>
